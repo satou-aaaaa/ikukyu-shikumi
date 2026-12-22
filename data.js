@@ -3,7 +3,7 @@
 // 1問は、家族と働き方の場面を見て、法律の決まりどおりの答え（いつまで・何日・何回・使えるか）を選ぶ。正解したら2段目「これは、どの制度？」を選ぶ。
 // 給付金の額（雇用保険）・会社ごとの上乗せ・労使協定で外せる人（雇われて1年未満など）・有期契約の条件は扱わない（遊び方と「このゲームについて」に書く）。
 // 人の名前・会社は作り話。乱数 R は呼ぶ回数が毎回同じになるように使う（sort の比較の中では引かない）。
-// KINDS・言い回しの並びは最後に足すだけにする（並べ替え・削除をすると過去の日の問題が変わる）。
+// KINDS・言い回しの並びは最後に足すだけにする（足す種類には since:"YYYY-MM-DD"（出し始める日・公開の翌日以降）を付ける。日の抽選はその日にあった種類だけから選ぶ）（並べ替え・削除をすると過去の日の問題が変わる）。
 (function (root) {
   "use strict";
   const LV = ["やさしい", "ふつう", "むずかしい"];
@@ -15,8 +15,10 @@
     a5: ["育児・介護休業法 第5条（育児休業の申出）", LAW],
     a6: ["育児・介護休業法 第6条（申出を拒めない・開始日の指定）", LAW],
     a9b: ["育児・介護休業法 第9条の2（出生時育児休業の申出）", LAW],
+    a9c: ["育児・介護休業法 第9条の3（出生時育児休業の申出と開始日の指定）", LAW],
     a10: ["育児・介護休業法 第10条（不利益取扱いの禁止）", LAW],
     a11: ["育児・介護休業法 第11条（介護休業の申出）", LAW],
+    a12: ["育児・介護休業法 第12条（介護休業の申出と開始日の指定）", LAW],
     a16b: ["育児・介護休業法 第16条の2（子の看護等休暇）", LAW],
     a16e: ["育児・介護休業法 第16条の5（介護休暇）", LAW],
     a16h: ["育児・介護休業法 第16条の8（所定外労働の制限）", LAW],
@@ -175,8 +177,22 @@
     (R, lv) => { const wk = [2, 4, 6, 7, 9, 10, 12][ri(R, 0, 6)], w = ri(R, 0, 3), ans = wk <= 7 ? "取れる" : "取れない（育児休業なら取れる）", o = choose(R, lv, ans, ["取れる", "取れない（育児休業なら取れる）", "取れない（何も取れない）", "会社が決める"]);
       return { q: `${WHO[w]}の子は生まれて${wk}週目。今から出生時育児休業（産後パパ育休）は取れる？（まだ1日も取っていない）`, opts: o, ans, v: `${wk}.${w}:${o.join(".")}`, a: { wk } }; });
 
+  // ---- 2026-12-25 から出す種類（上級に出るむずかしい種類が6つで、上級が前の日と重なっていたので足した。since より前の日の抽選には入らない）----
+  K("papaMoushide", 2, "papa", "umare", "産後パパ育休の申出は2週間前まで", "育児休業の申出（1か月前）より短い期間です。", "出生時育児休業は、始めたい日の2週間前までに申し出ると、その日から休めます。",
+    "出生時育児休業は、始める日の2週間前までに申し出ればその日から取れます。遅いと、会社が2週間たつ日までの範囲で始まる日を決められます（第9条の3第3項）。", ["a9c"],
+    (R, lv) => { const w = ri(R, 0, 3), si = ri(R, 0, 2), ans = "2週間前", o = choose(R, lv, ans, ["1週間前", "2週間前", "1か月前", "3か月前", "前日"]);
+      const s = [`${WHO[w]}は子の出生後に、出生時育児休業（産後パパ育休）を希望の日から取りたい。原則いつまでに申し出る？`, `${WHO[w]}は産後パパ育休を取りたい。休みの始まる日の原則いつまでに申し出る？`, `子が生まれた${WHO[w]}が、出生時育児休業を始めたい日から休むには、原則いつまでに申出が要る？`];
+      return { q: s[si], opts: o, ans, v: `${si}.${w}:${o.join(".")}`, a: { si } }; });
+  K("kaigoMoushide", 2, "kyuka", "kaigo", "介護休業の申出は2週間前まで", "産後パパ育休の申出と同じ長さです。", "介護休業は、始めたい日の2週間前までに申し出ると、その日から休めます。",
+    "介護休業は、始める日の2週間前までに申し出ればその日から取れます。遅いと、会社が2週間たつ日までの範囲で始まる日を決められます（第12条第3項）。", ["a12"],
+    (R, lv) => { const w = ri(R, 0, 3), si = ri(R, 0, 2), ans = "2週間前", o = choose(R, lv, ans, ["1週間前", "2週間前", "1か月前", "3か月前", "前日"]);
+      const s = [`${WHO[w]}は家族の介護で、介護休業を希望の日から取りたい。原則いつまでに申し出る？`, `${WHO[w]}は親の介護のため介護休業を取る。始まる日の原則いつまでに申し出る？`, `介護休業を希望の日から始めたい${WHO[w]}は、原則いつまでに申出が要る？`];
+      return { q: s[si], opts: o, ans, v: `${si}.${w}:${o.join(".")}`, a: { si } }; });
+  for (const id of ["papaMoushide", "kaigoMoushide"]) KINDS.find((k) => k.id === id).since = "2026-12-25";
+
   const BY = Object.fromEntries(KINDS.map((k) => [k.id, k]));
-  const kindsOf = (lv) => KINDS.filter((k) => k.lv === lv).map((k) => k.id);
+  // date を渡すと、since（出し始める日）より前の日には、その種類を入れない（過去の日の問題を変えないため）
+  const kindsOf = (lv, date) => KINDS.filter((k) => k.lv === lv && (!date || !k.since || k.since <= date)).map((k) => k.id);
   // part:seedOf:begin（shared-workflows の template/parts/data/seedOf.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
   function seedOf(str) { let h = 2166136261; for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
   // part:seedOf:end
@@ -191,20 +207,20 @@
   }
   const keyOf = (P) => `${P.kind}:${P.q}:${P.opts.slice().sort().join("/")}`;
   function dailyTags(date) {
-    const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0), 2), n = pickN(R, kindsOf(1), 2), h = pickN(R, kindsOf(2), 1);
+    const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0, date), 2), n = pickN(R, kindsOf(1, date), 2), h = pickN(R, kindsOf(2, date), 1);
     return [...e, ...n, ...h].map((id, i) => `${id}|${date}:d${i}`);
   }
   // 上級は前の日の上級と同じ種類を避ける。種類を毎週決める順でならべ、半分ずつ1日おきに交代する（前の日と同じ半分は使わない）。
   // 前のやり方（日付だけで3つ引く）では上級の約半分が前の日と同じ種類だった（2026-12-22 おもしろさの見直し）。2026-12-24 より前の日は前のやり方のまま（過去の日は変えない）。
   const NEW_HARD = "2026-12-24";
   function hardOld(date) {
-    const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), h = pickN(R, kindsOf(2).filter((x) => x !== dh), 3);
+    const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), h = pickN(R, kindsOf(2, date).filter((x) => x !== dh), 3);
     return h.map((id, i) => `${id}|${date}:h${i}`);
   }
   function hardTags(date) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date)) || isNaN(Date.parse(date)) || date < NEW_HARD) return hardOld(date);
     const dh = dailyTags(date)[4].split("|")[0], n = Math.floor(Date.parse(date + "T00:00:00Z") / 864e5);
-    const all = pickN(rng(seedOf("hardhalf:" + Math.floor(n / 14))), kindsOf(2).slice(), 99), cut = Math.ceil(all.length / 2);
+    const all = pickN(rng(seedOf("hardhalf:" + Math.floor(n / 14))), kindsOf(2, date).slice(), 99), cut = Math.ceil(all.length / 2);
     const mine = (n % 2 ? all.slice(cut) : all.slice(0, cut)).filter((x) => x !== dh), other = all.filter((x) => x !== dh && !mine.includes(x));
     const R = rng(seedOf("hard:" + date)), h = pickN(R, mine, 3);
     if (h.length < 3) h.push(...pickN(R, other, 3 - h.length));
