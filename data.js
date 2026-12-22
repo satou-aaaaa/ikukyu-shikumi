@@ -55,8 +55,16 @@
   const MEDIA = { kosodate: "子育て", umare: "生まれてすぐ", kaigo: "介護", hataraki: "働き方", kaisha: "会社" };
   const WHO = ["Aさん", "Bさん", "Cさん", "Dさん"];
   const nOpt = (lv) => (lv === 0 ? 3 : 4);
+  // 数の選び肢は、正解が大きさの順のどこにでも来るようにえらぶ。上と下に同じ数のまちがいを作ると正解がいつも真ん中になり、真ん中を選ぶだけで当たる（2026-12-22 おもしろさの見直し：4択で最大 89%）
+  const numOf = (o) => { const ms = String(o).replace(/(\d),(?=\d{3})/g, "$1").match(/-?\d+(?:\.\d+)?万?/g); return !ms || ms.length !== 1 ? NaN : ms[0].endsWith("万") ? parseFloat(ms[0]) * 1e4 : parseFloat(ms[0]); };
   function choose(R, lv, ans, pool) {
-    const wrong = pickN(R, [...new Set(pool)].filter((x) => x !== ans), nOpt(lv) - 1);
+    const cand = [...new Set(pool)].filter((x) => x !== ans), k = nOpt(lv) - 1, a = numOf(ans), v = cand.map(numOf);
+    let wrong;
+    if (!isNaN(a) && cand.length > k && v.every((x) => !isNaN(x)) && new Set(v).size === v.length && !v.includes(a)) {
+      const lo = cand.filter((x, i) => v[i] < a), hi = cand.filter((x, i) => v[i] > a);
+      const from = Math.max(0, k - hi.length), to = Math.min(k, lo.length), nl = from + (R() * (to - from + 1) | 0), nh = k - nl; // 正解より小さい選び肢の数を、できる範囲で同じ確率にする
+      wrong = [...pickN(R, lo, nl), ...pickN(R, hi, nh)];
+    } else wrong = pickN(R, cand, k);
     return shuffle(R, [ans, ...wrong]);
   }
   // 子の年齢・学年の言い方（月で持つ。6歳以上は学年で言う）
@@ -186,8 +194,20 @@
     const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0), 2), n = pickN(R, kindsOf(1), 2), h = pickN(R, kindsOf(2), 1);
     return [...e, ...n, ...h].map((id, i) => `${id}|${date}:d${i}`);
   }
-  function hardTags(date) {
+  // 上級は前の日の上級と同じ種類を避ける。種類を毎週決める順でならべ、半分ずつ1日おきに交代する（前の日と同じ半分は使わない）。
+  // 前のやり方（日付だけで3つ引く）では上級の約半分が前の日と同じ種類だった（2026-12-22 おもしろさの見直し）。2026-12-24 より前の日は前のやり方のまま（過去の日は変えない）。
+  const NEW_HARD = "2026-12-24";
+  function hardOld(date) {
     const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), h = pickN(R, kindsOf(2).filter((x) => x !== dh), 3);
+    return h.map((id, i) => `${id}|${date}:h${i}`);
+  }
+  function hardTags(date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date)) || isNaN(Date.parse(date)) || date < NEW_HARD) return hardOld(date);
+    const dh = dailyTags(date)[4].split("|")[0], n = Math.floor(Date.parse(date + "T00:00:00Z") / 864e5);
+    const all = pickN(rng(seedOf("hardhalf:" + Math.floor(n / 14))), kindsOf(2).slice(), 99), cut = Math.ceil(all.length / 2);
+    const mine = (n % 2 ? all.slice(cut) : all.slice(0, cut)).filter((x) => x !== dh), other = all.filter((x) => x !== dh && !mine.includes(x));
+    const R = rng(seedOf("hard:" + date)), h = pickN(R, mine, 3);
+    if (h.length < 3) h.push(...pickN(R, other, 3 - h.length));
     return h.map((id, i) => `${id}|${date}:h${i}`);
   }
   const IKQ = { KINDS, BY, GROUPS, GRP_WHY, LV, SRC, MEDIA, AGES, kindsOf, seedOf, rng, make, keyOf, dailyTags, hardTags, pickN };

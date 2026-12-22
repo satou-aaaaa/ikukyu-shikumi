@@ -71,6 +71,17 @@ function resolve(P) {
   check(`問題：${G.KINDS.length}種類×${N}問で、選び肢（やさしい3・ほか4）・答えは1つ・答えが別に書いた解き直し resolve() どおり・出典（e-Gov の条文）がある`, Object.keys(bad).length === 0, JSON.stringify(bad));
   const total = Object.values(seen).reduce((a, s) => a + s.size, 0), few = G.KINDS.filter((k) => seen[k.id].size < 12).map((k) => `${k.id}:${seen[k.id].size}`);
   check("問題の数：全部で600通り以上・どの種類も12通り以上（好きなだけ遊んでも同じ問題が続かない。game-dev.md F6）", total >= 600 && few.length === 0, `${total}通り ${few.join(",")}`);
+  { // 数の選び肢で、正解が大きさの真ん中にある割合が、でたらめ＋25ポイント以下（真ん中を選ぶだけで当たらない）
+    const num = (o) => { const ms = String(o).replace(/(\d),(?=\d{3})/g, "$1").match(/-?\d+(?:\.\d+)?万?/g); return !ms || ms.length !== 1 ? NaN : ms[0].endsWith("万") ? parseFloat(ms[0]) * 1e4 : parseFloat(ms[0]); };
+    const c = {}; for (const k of G.KINDS) for (let i = 0; i < 60; i++) { const P = G.make(k.id + "|mid:" + i); if (!P || P.opts.length < 3) continue; const v = P.opts.map(num), a = num(P.ans); if (v.some(isNaN) || isNaN(a) || new Set(v).size !== v.length || !v.includes(a)) continue; const r = [...v].sort((x, y) => x - y).indexOf(a), e = (c[v.length] ||= [0, 0]); e[0]++; if (r > 0 && r < v.length - 1) e[1]++; }
+    const badMid = Object.entries(c).filter(([k, [n, x]]) => n >= 20 && x / n - (k - 2) / k > 0.25).map(([k, [n, x]]) => `${k}択 ${x}/${n}`);
+    check("数の選び肢：正解が大きさの真ん中ばかりにならない（でたらめ＋25ポイント以下）", !badMid.length, badMid.join(","));
+  }
+  { // 上級は前の日の上級と同じ種類を避ける（目安 15% 以下）。2026-12-24 より前の日は前のやり方のまま
+    const D0 = Date.parse("2026-12-24T00:00:00Z"); let same = 0, tot = 0, prev = null;
+    for (let i = 0; i < 56; i++) { const d = new Date(D0 + i * 864e5).toISOString().slice(0, 10), ks = G.hardTags(d).map((t) => t.split("|")[0]); if (new Set(ks).size !== 3) same += 99; if (prev) for (const k of ks) { tot++; if (prev.includes(k)) same++; } prev = ks; }
+    check(`上級：前の日の上級と同じ種類の割合が15%以下（種類が8以下のゲームは35%以下。${same}/${tot}）`, same / tot <= (G.kindsOf(2).length <= 8 ? 0.35 : 0.15), `${same}/${tot}`);
+  }
   check("問題：種類は21（やさしい6・ふつう9・むずかしい6）", G.KINDS.length === 21 && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "6,9,6", [0, 1, 2].map((l) => G.kindsOf(l).length).join());
   const longWhy = [], longLook = [], longOpt = [];
   for (const k of G.KINDS) { if ([...k.why].length > 130) longWhy.push(k.id); if ([...k.look].length > 45 || [...k.key].length > 70) longLook.push(k.id); for (let s = 0; s < 200; s++) { const P = G.make(`${k.id}|len${s}`); for (const o of P.opts) if ([...o].length > 30) longOpt.push(`${k.id}:${o}`); if ([...P.q].length > 90) longOpt.push(`${k.id}:${P.q}`); } }
