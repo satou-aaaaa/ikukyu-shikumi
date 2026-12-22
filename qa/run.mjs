@@ -1,4 +1,4 @@
-// 育休のしくみの検査。問題の作り方（21種類×3000問：選び肢・答えは1つ・答えが別に書いた解き直しどおり・出典がある）・
+// 育休のしくみの検査。問題の作り方（23種類×3000問：選び肢・答えは1つ・答えが別に書いた解き直しどおり・出典がある）・
 // 今日の5問と上級の組み方（3年分）・とことんの並び（何百回作って1回の中で重ならない）・通しで遊ぶ・まちがい・ヒント・続きから・
 // 上級・練習・とことん・しくみ帳・実績・カレンダー・あとから・文字の大きさ・言い方（法律の助言・公式の情報の代わりにしない）・スマホ幅・PWA・引き継ぎ・見やすさを確かめる。
 // 使い方: node qa/run.mjs   失敗があれば終了コード 1。結果は qa-report/report.md。
@@ -45,6 +45,7 @@ function resolve(P) {
     case "ichigetsu": return /のばす申出/.test(q) ? "2週間前" : "1か月前";
     case "papaKai": return /育児休業も/.test(q) ? "合わせて4回" : "2回";
     case "papaWhen": return num(q, /生まれて(\d+)週目/) <= 7 ? "取れる" : "取れない（育児休業なら取れる）";
+    case "papaMoushide": case "kaigoMoushide": return "2週間前";
     default: return FIX[P.kind];
   }
 }
@@ -77,12 +78,12 @@ function resolve(P) {
     const badMid = Object.entries(c).filter(([k, [n, x]]) => n >= 20 && x / n - (k - 2) / k > 0.25).map(([k, [n, x]]) => `${k}択 ${x}/${n}`);
     check("数の選び肢：正解が大きさの真ん中ばかりにならない（でたらめ＋25ポイント以下）", !badMid.length, badMid.join(","));
   }
-  { // 上級は前の日の上級と同じ種類を避ける（目安 15% 以下）。2026-12-24 より前の日は前のやり方のまま
-    const D0 = Date.parse("2026-12-24T00:00:00Z"); let same = 0, tot = 0, prev = null;
+  { // 上級は前の日の上級と同じ種類を避ける（目安 15% 以下）。2026-12-24 より前の日は前のやり方のまま。むずかしい種類を足した 2026-12-25 の翌日（12-26）から数える（足す前は6種類で 32% だった）
+    const D0 = Date.parse("2026-12-26T00:00:00Z"); let same = 0, tot = 0, prev = G.hardTags("2026-12-25").map((t) => t.split("|")[0]);
     for (let i = 0; i < 56; i++) { const d = new Date(D0 + i * 864e5).toISOString().slice(0, 10), ks = G.hardTags(d).map((t) => t.split("|")[0]); if (new Set(ks).size !== 3) same += 99; if (prev) for (const k of ks) { tot++; if (prev.includes(k)) same++; } prev = ks; }
-    check(`上級：前の日の上級と同じ種類の割合が15%以下（種類が8以下のゲームは35%以下。${same}/${tot}）`, same / tot <= (G.kindsOf(2).length <= 8 ? 0.35 : 0.15), `${same}/${tot}`);
+    check(`上級：12-26 から8週間、前の日の上級と同じ種類の割合が15%以下（${same}/${tot}）。むずかしい種類は8つ以上`, same / tot <= 0.15 && G.kindsOf(2, "2026-12-26").length >= 8, `${same}/${tot}`);
   }
-  check("問題：種類は21（やさしい6・ふつう9・むずかしい6）", G.KINDS.length === 21 && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "6,9,6", [0, 1, 2].map((l) => G.kindsOf(l).length).join());
+  check("問題：種類は23（やさしい6・ふつう9・むずかしい8）", G.KINDS.length === 23 && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "6,9,8", [0, 1, 2].map((l) => G.kindsOf(l).length).join());
   const longWhy = [], longLook = [], longOpt = [];
   for (const k of G.KINDS) { if ([...k.why].length > 130) longWhy.push(k.id); if ([...k.look].length > 45 || [...k.key].length > 70) longLook.push(k.id); for (let s = 0; s < 200; s++) { const P = G.make(`${k.id}|len${s}`); for (const o of P.opts) if ([...o].length > 30) longOpt.push(`${k.id}:${o}`); if ([...P.q].length > 90) longOpt.push(`${k.id}:${P.q}`); } }
   { const ng = []; for (let i = 0; i < 200; i++) { const P = G.make(`ichigetsu|wy${i}`); if (!(P.why + P.key).includes(P.ans)) ng.push(P.ans); }
@@ -108,7 +109,7 @@ function resolve(P) {
     if (i < 60) [...dk, ...hk].forEach((k) => cover.add(k));
   }
   check("今日の5問（やさしい2・ふつう2・むずかしい1、種類は重ねない）と上級（むずかしい3・今日のむずかしいと別）を3年分作れる", bad.length === 0, bad.slice(0, 5).join(","));
-  check("2か月のうちに21種類が全部出る・前の日と同じ組の日が少ない", cover.size === 21 && sameAsPrev < 20, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
+  check("2か月のうちに21種類が全部出る・前の日と同じ組の日が少ない", cover.size === 23 && sameAsPrev < 20, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
   const P0 = G.make(G.dailyTags("2026-11-17")[0]);
   check("第1回（2026-11-17）の1問目が作ったときのまま（並べ替え・削除で過去の日の問題を変えない）", `${P0.kind}:${P0.v}` === PIN, `${P0.kind}:${P0.v}`);
 }
@@ -548,7 +549,7 @@ try {
   await q.close(); }
 { const q = await newPage(); await closeHow(q);
   await q.evaluate(() => { localStorage.setItem("ikq-v1", JSON.stringify({ v: 1, tut: true, days: {}, hdays: {}, adays: {}, dex: { constructor: 1, toString: 2, ik1: 1 }, runs: {}, kofi: {}, ach: {}, ebest: 0 })); }); await q.reload(); await q.waitForTimeout(150);
-  check("記録に constructor などの鍵が入っても、しくみ帳と実績の種類に数えない（CodeRabbit funka-level#1）", (await q.textContent("#go-dex")).includes("1/21") && await q.evaluate(() => __nm.tally(__nm.load()).kinds) === 1, await q.textContent("#go-dex"));
+  check("記録に constructor などの鍵が入っても、しくみ帳と実績の種類に数えない（CodeRabbit funka-level#1）", (await q.textContent("#go-dex")).includes("1/23") && await q.evaluate(() => __nm.tally(__nm.load()).kinds) === 1, await q.textContent("#go-dex"));
   await q.close(); }
 { const bad = G.KINDS.filter((k) => { for (let i = 0; i < 200; i++) if (!G.GROUPS[G.make(`${k.id}|g${i}`).grp]) return true; return false; }).map((k) => k.id), used = new Set(G.KINDS.map((k) => k.grp));
   check("2段目「これは、どの制度？」：どの種類の問題も5つ（育児休業・産後パパ育休・休暇・働き方・会社の義務）のどれかで、5つとも使う", bad.length === 0 && used.size === 5, bad.join(",")); }
